@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Sessiz pomodoro</title>
+<meta name="claude:search" content="Sessiz, minimal, tam ekran pomodoro zamanlayıcı. Ekrana dokununca başlar ve durur; renk süre azaldıkça ekrandan aşağı iner. Koyu, göz yormayan renkler: odak kızıl kahve, mola koyu mavi. Köşede tam ekran tuşu var. Süreler ayarlanabilir. Silent fullscreen pomodoro focus timer for phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pomodoro">
+<meta name="theme-color" content="#100d0c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#100d0c;--fill:#33201d;--ink:#d8cec8}
+:root[data-mode=break]{--bg:#0b1013;--fill:#192c34}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;transition:background 1s;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:-5px;border-radius:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#fill{position:fixed;inset:0;background:var(--fill);transform-origin:bottom;transition:transform .3s linear,background 1s}
+#tap{position:fixed;inset:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 72px)}
+#time{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:min(34vw,18vh);line-height:.86;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#colon{display:none}
+#dots{display:flex;gap:10px;margin-top:2vh}
+#dots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink)}
+#dots i.on{background:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;justify-content:center;transition:opacity .4s,visibility .4s}
+#bar button{min-height:48px;padding:0 14px}
+.run #bar,.run #label{opacity:0;visibility:hidden}
+.ended #fill{animation:blink 1s ease-in-out 4}
+@keyframes blink{50%{opacity:.15}}
+@media(orientation:landscape){#time{flex-direction:row;font-size:min(17vw,34vh)}#colon{display:block}}
+</style>
+<div id="fill"></div>
+<button id="tap" aria-label="Başlat veya duraklat">
+  <span id="label">Odak, başlamak için dokun</span>
+  <span id="time"><span id="mm">25</span><span id="colon">:</span><span id="ss">00</span></span>
+  <span id="dots"><i></i><i></i><i></i><i></i></span>
+</button>
+<nav id="bar">
+  <button id="reset">Sıfırla</button>
+  <button id="skip">Geç</button>
+  <button id="open">Ayarlar</button>
+</nav>
+<style>
+#full{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);width:52px;height:52px;padding:14px;opacity:.75}
+#full svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#msg{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:16px;right:16px;max-width:360px;margin:auto;padding:14px 18px;border-radius:16px;background:var(--ink);color:var(--bg);text-align:center}
+</style>
+<button id="full" aria-label="Tam ekran"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" d=""/></svg></button>
+<div id="msg" role="status" hidden>Tam ekran için: Safari'de Paylaş, sonra Ana Ekrana Ekle. Ardından ikondan aç.</div>
+<style>
+#set{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px)}
+#set>div{min-height:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:56px}
+.step{display:flex;align-items:center}
+.step b{width:3.2em;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
+.step button{width:48px;height:48px;border-radius:50%;background:var(--fill);font-size:24px;line-height:1}
+#auto{min-width:96px;min-height:48px;border-radius:24px;border:2px solid var(--ink)}
+#auto[aria-checked=true]{background:var(--ink);color:var(--bg)}
+#close{min-height:54px;margin-top:14px;border-radius:27px;background:var(--ink);color:var(--bg);font-weight:700}
+</style>
+<section id="set" role="dialog" aria-label="Ayarlar" hidden><div>
+  <div id="rows"></div>
+  <div class="row"><span id="al">Sıradaki kendiliğinden başlasın</span><button id="auto" role="switch" aria-labelledby="al"></button></div>
+  <button id="close">Tamam</button>
+</div></section>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement,KEY='pomo1';
+const names={focus:'Odak',short:'Mola',long:'Uzun mola'},lim={focus:[5,90,5],short:[1,30,1],long:[5,60,5]};
+// left: kalan ms (dururken), end: bitiş anı (çalışırken), done: bu turda biten odak sayısı
+let s={focus:25,short:5,long:15,auto:true,phase:'focus',left:25*6e4,end:0,done:0},lock=null;
+try{Object.assign(s,JSON.parse(localStorage.getItem(KEY))||{})}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
+const dur=()=>s[s.phase]*6e4;
+const awake=async on=>{try{
+  if(on&&!lock&&document.visibilityState==='visible'){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(!s.end)awake(false)}
+  else if(!on&&lock){await lock.release();lock=null}
+}catch{}};
+const next=()=>{
+  if(s.phase==='focus'){s.done++;s.phase=s.done>=4?'long':'short'}
+  else{if(s.phase==='long')s.done=0;s.phase='focus'}
+  s.left=dur();s.end=0;
+};
+const draw=()=>{
+  const left=s.end?Math.max(0,s.end-Date.now()):s.left,t=Math.ceil(left/1000);
+  $('mm').textContent=String(Math.floor(t/60)).padStart(2,'0');
+  $('ss').textContent=String(t%60).padStart(2,'0');
+  $('fill').style.transform=`scaleY(${Math.min(1,left/dur())})`;
+  root.dataset.mode=s.phase==='focus'?'focus':'break';
+  document.body.classList.toggle('run',!!s.end);
+  $('label').textContent=names[s.phase]+(left<dur()?', devam için dokun':', başlamak için dokun');
+  [...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<s.done));
+};
+const tick=()=>{
+  if(s.end&&Date.now()>=s.end){
+    const was=s.end;next();
+    // Uzun süre uzak kalındıysa sıradakini kendiliğinden başlatma
+    if(s.auto&&Date.now()-was<dur())s.end=was+dur();else awake(false);
+    document.body.classList.remove('ended');void document.body.offsetWidth;document.body.classList.add('ended');
+    save();
+  }
+  draw();
+};
+const act=f=>{document.body.classList.remove('ended');f();save();draw()};
+$('tap').onclick=()=>act(()=>{
+  if(s.end){s.left=Math.max(0,s.end-Date.now());s.end=0;awake(false)}
+  else{s.end=Date.now()+s.left;awake(true)}
+});
+$('reset').onclick=()=>act(()=>{s.left=dur();s.end=0});
+$('skip').onclick=()=>act(next);
+const rows=()=>{
+  $('rows').innerHTML=Object.keys(names).map(k=>`<div class="row"><span>${names[k]}</span><span class="step"><button id="${k}-m" data-k="${k}" data-d="-1" aria-label="${names[k]} azalt">−</button><b>${s[k]}</b><button id="${k}-p" data-k="${k}" data-d="1" aria-label="${names[k]} artır">+</button></span></div>`).join('');
+  $('auto').setAttribute('aria-checked',s.auto);$('auto').textContent=s.auto?'Açık':'Kapalı';
+};
+$('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  const k=b.dataset.k,[lo,hi,st]=lim[k],fresh=s.phase===k&&s.left>=dur();
+  s[k]=Math.min(hi,Math.max(lo,s[k]+st*b.dataset.d));
+  if(s.phase===k&&(fresh||s.left>dur()))s.left=dur();
+  save();draw();rows();$(b.id).focus()};
+$('auto').onclick=()=>{s.auto=!s.auto;save();rows()};
+$('open').onclick=()=>{rows();$('set').hidden=false;$('close').focus()};
+$('close').onclick=()=>{$('set').hidden=true;$('open').focus()};
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const req=root.requestFullscreen||root.webkitRequestFullscreen;
+let mt;
+const icon=()=>{$('ico').setAttribute('d',fsEl()?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');$('full').setAttribute('aria-label',fsEl()?'Tam ekrandan çık':'Tam ekran')};
+$('full').onclick=async()=>{try{fsEl()?await (document.exitFullscreen||document.webkitExitFullscreen).call(document):await req.call(root)}
+  catch{$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,6000)}};
+for(const v of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(v,icon);
+icon();
+// Ana ekrandan açıldıysa zaten tam ekran
+if(navigator.standalone||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches&&!fsEl())$('full').hidden=true;
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){tick();if(s.end)awake(true)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('set').hidden)$('close').click();
+  if(e.code==='Space'&&e.target===document.body&&$('set').hidden){e.preventDefault();$('tap').click()}});
+tick();if(s.end)awake(true);setInterval(tick,250);
+}
+</script>
+</body></html>
