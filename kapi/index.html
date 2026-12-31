@@ -54,10 +54,27 @@ ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .g.in{background:var(--in-bg);border-color:#1f5c3b}
 .g.in .s{background:var(--in);border-color:var(--in);color:var(--in-ink)}
 .empty{text-align:center;color:var(--mute);padding:48px 12px;font-size:19px}
+.empty button{display:block;width:100%;min-height:60px;margin-top:20px;border:0;border-radius:14px;background:var(--warn);
+  color:#241700;font-weight:700;font-size:20px}
 .empty strong{display:block;color:var(--text);font-size:23px;margin-bottom:6px}
 
-.toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;
-  max-width:612px;margin:0 auto;display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px 14px 14px 18px;
+.dock{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;
+  max-width:612px;margin:0 auto;display:grid;gap:10px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.asks{display:grid;gap:10px;max-height:52vh;max-height:52dvh;overflow:auto;border-radius:16px}
+.asks:empty{display:none}
+.ask{border-radius:16px;padding:14px;background:#252b38;border:2px solid var(--warn);box-shadow:0 10px 34px #000a}
+.ask .t{font-size:16px;font-weight:700;color:var(--warn)}
+.ask .w{font-size:23px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.ask .m{color:var(--mute);font-size:16px;overflow-wrap:anywhere}
+.ask .b{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:12px}
+.ask button{min-height:54px;border-radius:12px;border:2px solid var(--line);background:none;font-weight:700;font-size:18px}
+.ask button:disabled{opacity:.5}
+.ask .yes{background:var(--in);border-color:var(--in);color:var(--in-ink)}
+.ask .no{background:var(--bad);border-color:var(--bad);color:#2b0400}
+.ask.ok{border-color:var(--in);background:var(--in-bg)}.ask.ok .t{color:var(--in);font-size:21px}
+.ask.nope{border-color:var(--bad);background:#3a1613}.ask.nope .t{color:var(--bad);font-size:21px}
+.toast{display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px 14px 14px 18px;
   background:var(--in);color:var(--in-ink);font-weight:700;font-size:19px;box-shadow:0 10px 34px #000a}
 .toast.warn{background:var(--warn);color:#241700}
 .toast div{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -69,6 +86,9 @@ dialog::backdrop{background:#000b}
 dialog h2{margin:0 0 6px;font-size:25px;line-height:1.2;overflow-wrap:anywhere}
 dialog p{margin:0 0 18px;color:var(--mute)}
 dialog p.big{color:var(--warn);font-weight:700;font-size:20px}
+dialog label{display:block;font-weight:600;font-size:16px;margin-bottom:14px}
+dialog input{display:block;width:100%;height:56px;margin-top:6px;border-radius:12px;border:2px solid var(--line);
+  background:var(--bg);padding:0 14px;font-size:19px;font-weight:400}
 dialog textarea{width:100%;height:210px;border-radius:12px;border:2px solid var(--line);background:var(--bg);
   padding:12px;font-size:17px;resize:vertical;margin-bottom:12px}
 .act{display:grid;gap:10px}
@@ -80,7 +100,7 @@ dialog textarea{width:100%;height:210px;border-radius:12px;border:2px solid var(
 <body>
 <header>
   <div class="wrap">
-    <div class="count"><b id="cIn">–</b><span id="cAll">yükleniyor</span><button id="addBtn" hidden>+ İsim ekle</button></div>
+    <div class="count"><b id="cIn">–</b><span id="cAll">yükleniyor</span><button id="addBtn" hidden>+ İsim ekle</button><button id="askBtn" hidden>Ekibe sor</button></div>
     <div class="search">
       <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="İsim ara" aria-label="İsim ara"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -96,7 +116,19 @@ dialog textarea{width:100%;height:210px;border-radius:12px;border:2px solid var(
 <div class="net" id="net" role="status" hidden><div class="wrap" id="netT"></div></div>
 <main class="wrap"><ul id="list"></ul><div class="empty" id="empty" hidden></div></main>
 
-<div class="toast" id="toast" role="status" hidden><div id="toastT"></div><button id="toastB">Geri al</button></div>
+<div class="dock" id="dock">
+  <div class="asks" id="asks" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" hidden><div id="toastT"></div><button id="toastB">Geri al</button></div>
+</div>
+
+<dialog id="askDlg">
+  <h2>Ekibe sor</h2>
+  <p>Cevap bu ekrana gelecek.</p>
+  <label>Adı soyadı<input id="askName" type="text" maxlength="120" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></label>
+  <label>Kimin arkadaşı? (boş kalabilir)<input id="askNote" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></label>
+  <p id="askMsg" class="big" hidden></p>
+  <div class="act"><button class="main" id="askGo">Gönder</button><button id="askClose">Vazgeç</button></div>
+</dialog>
 
 <dialog id="dlg">
   <h2 id="dName"></h2><p id="dInfo" class="big"></p>
@@ -154,7 +186,7 @@ async function refresh(){
     if(e!==epoch&&loaded){net();return}
     role=d.role;loaded=true;
     guests=d.guests.map(g=>({...g,f:fold(g.name+' '+g.note)})).sort((a,b)=>coll.compare(a.name,b.name));
-    applyQueue();$('addBtn').hidden=role!=='admin';render();
+    applyQueue();$('addBtn').hidden=role!=='admin';$('askBtn').hidden=role!=='door';setAsks(d.asks||[]);render();
   }catch(x){if(x.badKey)return invalid();offline=true}
   net();
 }
@@ -197,7 +229,7 @@ function net(){
 }
 function invalid(){
   blocked=true;$('list').replaceChildren();$('tabs').hidden=true;document.querySelector('.search').hidden=true;
-  $('cIn').textContent='';$('cAll').textContent='Kapı listesi';$('net').hidden=true;
+  $('cIn').textContent='';$('cAll').textContent='Kapı listesi';$('addBtn').hidden=$('askBtn').hidden=true;$('asks').replaceChildren();$('net').hidden=true;
   showEmpty('Link eksik veya geçersiz','Sana gönderilen linkin tamamını aç.');
 }
 function showEmpty(a,b){const s=document.createElement('strong');s.textContent=a;$('empty').replaceChildren(s,b);$('empty').hidden=false}
@@ -231,10 +263,82 @@ function render(){
   $('empty').hidden=true;
   if(!shown.length){
     if(!guests.length)showEmpty('Liste henüz boş','İsimler eklenince burada görünecek.');
-    else if(words.length)showEmpty('Listede yok','Soyadıyla veya ismin bir kısmıyla da dene.');
+    else if(words.length){
+      showEmpty('Listede yok','Soyadıyla veya ismin bir kısmıyla da dene.');
+      if(role==='door'){const b=document.createElement('button');b.textContent='Listede yok, ekibe sor';b.onclick=()=>openAsk($('q').value);$('empty').append(b)}
+    }
     else showEmpty(filter==='in'?'Henüz gelen yok':'Herkes geldi','');
   }
 }
+
+// --- Ekibe sor: kapı sorar, ekip linkini açık tutan herkes cevaplayabilir (ilk cevap geçerli)
+let asks=[],known=null,audio=null;
+const askEls=new Map(),busy=new Set();
+addEventListener('pointerdown',()=>{try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume()}catch{}},{passive:true});
+function beep(){
+  navigator.vibrate?.([200,100,200]);
+  if(audio?.state!=='running')return;
+  [0,.25,.5].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+d;
+    o.frequency.value=880;g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2)});
+}
+function setAsks(all){
+  asks=role==='admin'?all.filter(a=>a.status==='pending'):all.filter(a=>a.device===device);
+  const tag=a=>a.id+a.status,fresh=asks.filter(a=>role==='admin'||a.status!=='pending').some(a=>!known?.has(tag(a)));
+  known=new Set(asks.map(tag));if(fresh)beep();
+  document.title=(role==='admin'&&asks.length?`(${asks.length}) `:'')+'Kapı Listesi';
+  drawAsks();
+}
+function drawAsks(){
+  const want=asks.map(a=>{
+    const key=a.id+a.status;let el=askEls.get(key);
+    if(!el){
+      el=document.createElement('div');el.className='ask'+(a.status==='yes'?' ok':a.status==='no'?' nope':'');
+      const add=(c,t)=>{const x=document.createElement('div');x.className=c;x.textContent=t;el.append(x);return x};
+      add('t',role==='admin'?`Kapı soruyor, ${hm(a.at)}`:a.status==='yes'?'✓ İÇERİ AL':a.status==='no'?'✕ İÇERİ ALMA':'Ekibe soruldu, cevap bekleniyor');
+      add('w',a.name);if(a.note)add('m',a.note);
+      const b=add('b',''),born=Date.now(),btn=(t,c,f)=>{const x=document.createElement('button');x.textContent=t;x.className=c;
+        // kart parmağın altına yeni geldiyse yanlışlıkla basılmasın
+        x.onclick=()=>{if(Date.now()-born>700)act(a.id,el,f)};b.append(x)};
+      if(role==='admin'){btn('Alma','no',()=>answer(a,false));btn('Al','yes',()=>answer(a,true))}
+      else if(a.status==='yes')btn('Girdi olarak işaretle','yes',()=>enter(a));
+      else btn(a.status==='no'?'Tamam':'Soruyu iptal et','',()=>rpc('door_ask_close',{ask_id:a.id}));
+      askEls.set(key,el);
+    }
+    return el;
+  });
+  const cur=$('asks').children;
+  if(cur.length!==want.length||want.some((e,i)=>cur[i]!==e))$('asks').replaceChildren(...want);
+  document.body.style.paddingBottom=want.length?$('asks').offsetHeight+130+'px':'';
+}
+async function act(id,el,f){
+  if(busy.has(id))return;busy.add(id);
+  const bs=el.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  try{await f();epoch++;asks=asks.filter(a=>a.id!==id);drawAsks();await refresh()}
+  catch(x){if(x.badKey)invalid();else toast('Gönderilemedi, tekrar dene',true)}
+  bs.forEach(b=>b.disabled=false);busy.delete(id);
+}
+async function answer(a,ok){
+  const r=await rpc('door_answer',{ask_id:a.id,ok});
+  if(r.gone||r.late&&r.status==='pending')toast(`${a.name}: kapı soruyu iptal etmiş`,true);
+  else if(r.late)toast(`${a.name}: ekipten biri zaten "${r.status==='yes'?'Al':'Alma'}" demiş`,true);
+  else toast(`${a.name}: kapıya "${ok?'Al':'Alma'}" dendi`,!ok);
+}
+async function enter(a){
+  const r=await rpc('door_mark',{guest_id:a.guest,arrived:true,device});
+  if(r.gone){await rpc('door_ask_close',{ask_id:a.id});toast(`${a.name} listeden silinmiş, ekibe tekrar sor`,true)}
+  else toast(`✓ ${a.name} girdi`);
+}
+function openAsk(n){$('askMsg').hidden=true;$('askName').value=n.trim();$('askNote').value='';$('askDlg').showModal();if(!n.trim())$('askName').focus()}
+$('askBtn').onclick=()=>openAsk($('q').value);
+$('askClose').onclick=()=>$('askDlg').close();
+$('askGo').onclick=async()=>{
+  const say=t=>{$('askMsg').textContent=t;$('askMsg').hidden=false},name=$('askName').value.replace(/\s+/g,' ').trim();
+  if(!name)return say('Önce ismi yaz.');
+  $('askGo').disabled=true;
+  try{await rpc('door_ask',{name,note:$('askNote').value.trim(),device});epoch++;$('askDlg').close();setQuery('');render();await refresh()}
+  catch{say('Gönderilemedi, internetini kontrol edip tekrar dene.')}
+  $('askGo').disabled=false;
+};
 
 $('list').onclick=e=>{
   const b=e.target.closest('.g');if(!b)return;
