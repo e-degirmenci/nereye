@@ -203,6 +203,21 @@ function invalid(){
 function showEmpty(a,b){const s=document.createElement('strong');s.textContent=a;$('empty').replaceChildren(s,b);$('empty').hidden=false}
 function setQuery(v){$('q').value=v;$('clr').hidden=!v}
 
+const rows=new Map();
+function row(g){
+  let li=rows.get(g.id);
+  if(!li){
+    li=document.createElement('li');
+    const b=document.createElement('button'),n=document.createElement('span'),s=document.createElement('span');
+    b.dataset.id=g.id;n.className='n';n.textContent=g.name;s.className='s';
+    if(g.note){const m=document.createElement('small');m.textContent=g.note;n.append(m)}
+    b.append(n,s);li.append(b);rows.set(g.id,li);
+  }
+  const b=li.firstChild,cls='g'+(g.at?' in':''),t=g.at?`✓ ${hm(g.at)}`:'İşaretle';
+  if(b.className!==cls)b.className=cls;
+  if(b.lastChild.textContent!==t)b.lastChild.textContent=t;
+  return li;
+}
 function render(){
   if(!loaded||blocked)return;
   const inN=guests.filter(g=>g.at).length;
@@ -210,11 +225,9 @@ function render(){
   const words=fold($('q').value).split(/\s+/).filter(Boolean);
   // arama yapılırken filtreye bakma: güvenlik kişiyi her zaman bulsun
   const shown=guests.filter(g=>words.length?words.every(w=>g.f.includes(w)):filter==='all'||(filter==='in')===!!g.at);
-  $('list').replaceChildren(...shown.map(g=>{
-    const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),s=document.createElement('span');
-    b.className='g'+(g.at?' in':'');b.dataset.id=g.id;n.className='n';n.textContent=g.name;
-    if(g.note){const m=document.createElement('small');m.textContent=g.note;n.append(m)}
-    s.className='s';s.textContent=g.at?`✓ ${hm(g.at)}`:'İşaretle';b.append(n,s);li.append(b);return li}));
+  // satırlar yerinde güncellenir: yeniden çizim, parmak ekrandayken yapılan dokunuşu yutmasın
+  const els=shown.map(row),cur=$('list').children;
+  if(cur.length!==els.length||els.some((e,i)=>cur[i]!==e))$('list').replaceChildren(...els);
   $('empty').hidden=true;
   if(!shown.length){
     if(!guests.length)showEmpty('Liste henüz boş','İsimler eklenince burada görünecek.');
