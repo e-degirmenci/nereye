@@ -232,7 +232,12 @@ function invalid(){
   $('cIn').textContent='';$('cAll').textContent='Kapı listesi';$('addBtn').hidden=$('askBtn').hidden=true;$('asks').replaceChildren();$('net').hidden=true;
   showEmpty('Link eksik veya geçersiz','Sana gönderilen linkin tamamını aç.');
 }
-function showEmpty(a,b){const s=document.createElement('strong');s.textContent=a;$('empty').replaceChildren(s,b);$('empty').hidden=false}
+let emptyKey='';
+function showEmpty(a,b,ask){
+  const key=a+b+!!ask;$('empty').hidden=false;if(key===emptyKey)return;emptyKey=key;
+  const s=document.createElement('strong');s.textContent=a;$('empty').replaceChildren(s,b);
+  if(ask){const x=document.createElement('button');x.textContent='Listede yok, ekibe sor';x.onclick=()=>openAsk($('q').value);$('empty').append(x)}
+}
 function setQuery(v){$('q').value=v;$('clr').hidden=!v}
 
 const rows=new Map();
@@ -260,13 +265,10 @@ function render(){
   // satırlar yerinde güncellenir: yeniden çizim, parmak ekrandayken yapılan dokunuşu yutmasın
   const els=shown.map(row),cur=$('list').children;
   if(cur.length!==els.length||els.some((e,i)=>cur[i]!==e))$('list').replaceChildren(...els);
-  $('empty').hidden=true;
+  $('empty').hidden=!!shown.length;
   if(!shown.length){
     if(!guests.length)showEmpty('Liste henüz boş','İsimler eklenince burada görünecek.');
-    else if(words.length){
-      showEmpty('Listede yok','Soyadıyla veya ismin bir kısmıyla da dene.');
-      if(role==='door'){const b=document.createElement('button');b.textContent='Listede yok, ekibe sor';b.onclick=()=>openAsk($('q').value);$('empty').append(b)}
-    }
+    else if(words.length)showEmpty('Listede yok','Soyadıyla veya ismin bir kısmıyla da dene.',role==='door');
     else showEmpty(filter==='in'?'Henüz gelen yok':'Herkes geldi','');
   }
 }
